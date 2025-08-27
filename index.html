@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chrono et argent gagné</title>
+<style>
+  body {margin:0; font-family:Arial,sans-serif; background:#f0f4f8; color:#111; display:flex; flex-direction:column; align-items:center; padding:20px;}
+  h1 {color:#0f4c81;}
+  .chrono-card {background:#fff; padding:20px; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.1); width:300px; text-align:center; margin-bottom:20px;}
+  .time-display {font-size:2em; margin:10px 0;}
+  .money-display {font-size:1.2em; color:#0a8b0a;}
+  button {padding:10px 20px; border:none; border-radius:10px; margin:5px; cursor:pointer; background:#0f4c81; color:#fff; font-weight:bold;}
+  button:hover {background:#0a3a62;}
+  table {width:100%; max-width:600px; border-collapse:collapse; margin-top:20px; background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 5px 20px rgba(0,0,0,0.1);}
+  th, td {padding:12px; text-align:center; border-bottom:1px solid #eee;}
+  th {background:#0f4c81; color:#fff;}
+  tr:last-child td {border-bottom:none;}
+  caption {caption-side:top; font-weight:bold; margin-bottom:10px; font-size:1.2em;}
+</style>
+</head>
+<body>
+<h1>⏱️ Chrono & Argent</h1>
+<div class="chrono-card">
+  <div class="time-display" id="chrono">00:00:00</div>
+  <div class="money-display" id="money">Argent gagné: 0 $</div>
+  <button id="startBtn">▶️ Démarrer</button>
+  <button id="pauseBtn">⏸️ Pause</button>
+  <button id="resetBtn">🔁 Reset</button>
+</div>
+
+<table>
+  <caption>Historique</caption>
+  <thead>
+    <tr><th>Session</th><th>Minutes</th><th>Argent gagné ($)</th></tr>
+  </thead>
+  <tbody id="history"></tbody>
+</table>
+
+<script>
+const chronoEl = document.getElementById('chrono');
+const moneyEl = document.getElementById('money');
+const historyEl = document.getElementById('history');
+const startBtn = document.getElementById('startBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+
+let running = false;
+let seconds = 0;
+let interval = null;
+
+let savedData = JSON.parse(localStorage.getItem('chronoMoneyData')) || {sessions:[], totalSeconds:0};
+
+function formatTime(sec){
+  let h = Math.floor(sec/3600).toString().padStart(2,'0');
+  let m = Math.floor((sec%3600)/60).toString().padStart(2,'0');
+  let s = (sec%60).toFixed(2).padStart(5,'0');
+  return `${h}:${m}:${s}`;
+}
+
+function calculateMoney(sec){
+  let min = sec/60;
+  if(min<15) return 0;
+  else if(min<30) return 0.25 + ((min-15)/15)*0.25;
+  else if(min<60) return 0.5 + ((min-30)/30)*0.5;
+  else return 1 + ((min-60)/60)*1;
+}
+
+function updateDisplay(){
+  chronoEl.textContent = formatTime(seconds);
+  moneyEl.textContent = `Argent gagné: ${calculateMoney(seconds).toFixed(2)} $`;
+}
+
+function saveSession(){
+  const money = parseFloat(calculateMoney(seconds).toFixed(2));
+  savedData.sessions.push({minutes: +(seconds/60).toFixed(2), money});
+  savedData.totalSeconds += seconds;
+  localStorage.setItem('chronoMoneyData', JSON.stringify(savedData));
+  renderHistory();
+}
+
+function renderHistory(){
+  historyEl.innerHTML = '';
+  savedData.sessions.forEach((s,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i+1}</td><td>${s.minutes.toFixed(2)}</td><td>${s.money.toFixed(2)}</td>`;
+    historyEl.appendChild(tr);
+  });
+}
+
+startBtn.addEventListener('click',()=>{
+  if(!running){
+    running = true;
+    interval = setInterval(()=>{
+      seconds+=0.01;
+      updateDisplay();
+    },10);
+  }
+});
+
+pauseBtn.addEventListener('click',()=>{
+  if(running){
+    running = false;
+    clearInterval(interval);
+    saveSession();
+    seconds=0;
+    updateDisplay();
+  }
+});
+
+resetBtn.addEventListener('click',()=>{
+  if(confirm('Reset tout l\'historique ?')){
+    running=false;
+    clearInterval(interval);
+    seconds=0;
+    savedData={sessions:[],totalSeconds:0};
+    localStorage.setItem('chronoMoneyData', JSON.stringify(savedData));
+    updateDisplay();
+    renderHistory();
+  }
+});
+
+updateDisplay();
+renderHistory();
+</script>
+</body>
+</html>
